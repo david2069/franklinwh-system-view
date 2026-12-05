@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.0] — 2026-12-06
+
+### Added
+- **Inline mode** (owner, Direct Connect Bridge #1084): `mount({container})` draws System view
+  inside that element, as part of the host's page, instead of as an overlay over it. The host
+  shows and hides it with `open()` / `close()`; it leaves the URL, focus and "Start on" to the
+  host. The close button becomes **Full screen**, which covers the whole window (the host's bars
+  included) until **Exit full screen** or Esc; `fullScreen(on)` does the same from the host.
+  Labels via `fullLabel` / `exitFullLabel`. Without `container` nothing changes.
+
 ## [0.5.1] — 2026-11-19
 
 ### Fixed

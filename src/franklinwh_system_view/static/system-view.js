@@ -55,8 +55,12 @@
   // below / above: CSS selectors for the host's top bar and bottom bar (e.g. a phone tab
   // bar). The overlay fits between them, so the host's bars stay visible and usable.
   // gateway / onGateway: keep the shown gateway and the host's gateway picker the same.
+  // container: draw inside this element (a selector or the element) as part of the host's
+  // page instead of over it (0.6.0). The host shows and hides it with open() / close(); the
+  // close button becomes Full screen, which covers the whole window until Exit or Esc.
   let opts = { endpoint: "/api/system", title: "System view", backLabel: "Standard dashboard", below: null, above: null,
-               gateway: null, onGateway: null, gatewayChips: true };
+               gateway: null, onGateway: null, gatewayChips: true,
+               container: null, fullLabel: "Full screen", exitFullLabel: "Exit full screen" };
   let root, bar, optBtn, svg, panel, tip, chips, startBox, siteEl, custBtn, dlg, lastFocus, timer, data = null, gwIdx = 0, sel = null;
   let custGw = null; // the gateway the Customise dialog shows
   let want = null;   // a gateway id to show once it is in the data
@@ -64,6 +68,7 @@
   // A site's diagram on a phone opens as wide as the screen and scrolls (tall); Fit, or −
   // from there, shows it whole instead (owner, 2026-11-19).
   let tall = false, whole = false;
+  let host = null;   // the container element in inline mode, else null (overlay)
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const store = {
@@ -72,12 +77,18 @@
   };
 
   function build() {
+    host = opts.container ? (typeof opts.container === "string" ? document.querySelector(opts.container) : opts.container) : null;
     root = document.createElement("div");
-    root.className = "fwhsv";
+    root.className = host ? "fwhsv fwhsv-inline" : "fwhsv";
     root.hidden = true;
-    root.setAttribute("role", "dialog");
-    root.setAttribute("aria-modal", "true");
+    if (host) {
+      root.setAttribute("role", "region");
+    } else {
+      root.setAttribute("role", "dialog");
+      root.setAttribute("aria-modal", "true");
+    }
     root.setAttribute("aria-label", opts.title);
+    const closeLbl = host ? opts.fullLabel : opts.backLabel;
     root.innerHTML =
       '<div class="fwhsv-bar">' +
       '<strong class="fwhsv-title">' + esc(opts.title) + '</strong>' +
@@ -93,14 +104,14 @@
       '<div class="fwhsv-show" role="group" aria-label="Show">' + EXTRAS.map(([k, l]) =>
         '<label><input type="checkbox" data-show="' + k + '"> ' + esc(l) + '</label>').join("") + '</div>' +
       '<label class="fwhsv-start"><input type="checkbox"> Start on ' + esc(opts.title) + '</label></div></div>' +
-      '<button type="button" class="fwhsv-close" aria-label="' + esc(opts.backLabel) + '"><span class="fwhsv-closelbl">' + esc(opts.backLabel) + '</span> ✕</button></div>' +
+      '<button type="button" class="fwhsv-close" aria-label="' + esc(closeLbl) + '"><span class="fwhsv-closelbl">' + esc(closeLbl) + '</span>' + (host ? ' ⛶' : ' ✕') + '</button></div>' +
       '<div class="fwhsv-site" hidden></div>' +
       '<div class="fwhsv-body"><aside class="fwhsv-solar" hidden aria-label="Solar forecast and actual"></aside><div class="fwhsv-stage"><svg class="fwhsv-svg" role="group" aria-label="System diagram"></svg>' +
       '<p class="fwhsv-empty" hidden></p></div>' +
       '<aside class="fwhsv-panel" hidden aria-live="polite"></aside></div>' +
       '<div class="fwhsv-tip" hidden></div>' +
       '<div class="fwhsv-dlg" hidden role="dialog" aria-modal="true" aria-label="Customise diagram"><form class="fwhsv-form"></form></div>';
-    document.body.appendChild(root);
+    (host || document.body).appendChild(root);
     bar = root.querySelector(".fwhsv-bar");
     optBtn = root.querySelector(".fwhsv-opt");
     svg = root.querySelector("svg");
@@ -135,7 +146,7 @@
     document.addEventListener("pointerdown", (e) => {
       if (optBtn.getAttribute("aria-expanded") === "true" && !e.target.closest(".fwhsv-menu")) showOptions(false);
     }, true);
-    root.querySelector(".fwhsv-close").addEventListener("click", () => close());
+    root.querySelector(".fwhsv-close").addEventListener("click", () => (host ? setFull(!isFull()) : close()));
     root.querySelector(".fwhsv-zoom").addEventListener("click", (e) => {
       const z = e.target.closest("button") && e.target.closest("button").dataset.z;
       if (z === "in") { if (tall && whole) { whole = false; sizeSvg(); } else setZoom(zoom * 1.25); }
@@ -146,6 +157,7 @@
       if (e.key !== "Escape") return;
       if (!dlg.hidden) closeCustomise();
       else if (optBtn.getAttribute("aria-expanded") === "true") { showOptions(false); optBtn.focus(); }
+      else if (host) { if (isFull()) setFull(false); }      // inline: Esc leaves full screen only
       else close();
     });
     wirePointer();
@@ -162,7 +174,25 @@
     bar.classList.toggle("folded", !on);
   }
 
+  function isFull() { return !!(root && root.classList.contains("fwhsv-full")); }
+  /* Inline mode only: Full screen covers the whole window, the host's bars included. */
+  function setFull(on) {
+    if (!host || !root) return;
+    root.classList.toggle("fwhsv-full", !!on);
+    document.documentElement.classList.toggle("fwhsv-open", !!on);
+    const b = root.querySelector(".fwhsv-close"), lbl = on ? opts.exitFullLabel : opts.fullLabel;
+    b.setAttribute("aria-label", lbl);
+    b.querySelector(".fwhsv-closelbl").textContent = lbl;
+    placeBelow();
+    draw();
+  }
+
   function placeBelow() {
+    if (host) {                     // part of the host's page, or the whole window
+      root.style.top = root.style.bottom = "";
+      root.classList.remove("fwhsv-below", "fwhsv-above");
+      return;
+    }
     const el = opts.below && document.querySelector(opts.below);
     const b = el ? Math.max(0, Math.round(el.getBoundingClientRect().bottom)) : 0;
     root.style.top = b + "px";
@@ -476,6 +506,7 @@
     root.hidden = false;
     zoom = 1; panX = panY = 0; whole = false; applyView();   // always open fitted to the screen
     placeBelow();
+    if (host) { load(); poll(); return; }   // inline: the host's page owns the URL and focus
     document.documentElement.classList.add("fwhsv-open");
     if (push !== false && location.hash !== "#system") history.pushState({ fwhsv: 1 }, "", "#system");
     load(); poll();
@@ -483,6 +514,7 @@
   }
   function close(fromHistory) {
     if (!root || root.hidden) return;
+    if (host) { if (isFull()) setFull(false); root.hidden = true; tip.hidden = true; clearInterval(timer); return; }
     root.hidden = true; tip.hidden = true;
     document.documentElement.classList.remove("fwhsv-open");
     clearInterval(timer);
@@ -491,6 +523,7 @@
   }
   function mount(o) {
     opts = Object.assign(opts, o || {});
+    if (opts.container) return;     // inline: the host opens it with its page (no #system, no Start on)
     window.addEventListener("popstate", () => { location.hash === "#system" ? open(false) : close(true); });
     if (location.hash === "#system" || store.get(KEY_START) === "1") open(location.hash !== "#system");
   }
@@ -500,5 +533,6 @@
     if (data && root && !root.hidden) draw();
   }
 
-  window.FWHSystemView = { mount, open: () => open(), close: () => close(), showGateway, _icons: IC };
+  window.FWHSystemView = { mount, open: () => open(), close: () => close(), showGateway,
+                           fullScreen: (on) => setFull(on !== false), _icons: IC };
 })();

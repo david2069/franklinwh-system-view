@@ -24,6 +24,21 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 document.getElementById("open").onclick = () => FWHSystemView.open();</script></body></html>"""
 
 
+#: Inline mode (0.6.0): System view as part of the host's page, with a host nav that stays.
+PAGE_INLINE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System view inline demo</title><link rel="stylesheet" href="/system-view/system-view.css">
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#121924;color:#e4e9f0}
+#hostnav{position:fixed;left:0;right:0;bottom:0;height:52px;background:#0b1118;z-index:70;display:flex;gap:12px;align-items:center;padding:0 12px}
+main{padding:16px 16px 70px}#sv-page{height:70vh}</style></head>
+<body><main><h1 style="margin:0 0 12px;font-size:1.2rem">System view page</h1><div id="sv-page"></div></main>
+<nav id="hostnav"><button id="other" type="button">Battery</button></nav>
+<script src="/system-view/system-view.js"></script>
+<script>FWHSystemView.mount({endpoint: "/api/system" + location.search, container: "#sv-page"});
+FWHSystemView.open();
+document.getElementById("other").onclick = () => FWHSystemView.close();</script></body></html>"""
+
+
 def make_handler(default: str):
     saved: dict = {}    # Customise diagram answers per fixture, in memory (a bridge stores them on disk)
 
@@ -52,6 +67,8 @@ def make_handler(default: str):
             u = urlparse(self.path)
             if u.path == "/":
                 return self._send(200, PAGE, "text/html; charset=utf-8")
+            if u.path == "/inline":
+                return self._send(200, PAGE_INLINE, "text/html; charset=utf-8")
             if u.path == "/favicon.ico":
                 return self._send(204, b"", "image/x-icon")
             if u.path == "/api/system":
