@@ -23,6 +23,13 @@ html[data-theme="light"] .fwhsv{
   --sv-ink: #18202b; --sv-muted: #5b6676; --sv-line: #cfd6df;
   --sv-ok: #16894c; --sv-warn: #b56a00; --sv-crit: #c23b32; --sv-off: #8a94a3; --sv-act: #0e7490; color-scheme: light; } }
 .fwhsv[hidden]{ display: none !important; }
+/* Inline (0.6.0): part of the host's page, filling the element it was given. */
+.fwhsv.fwhsv-inline{ position: relative; inset: auto; z-index: auto; height: 100%; min-height: 480px;
+  padding: 0; border: 1px solid var(--sv-line); border-radius: 12px; overflow: hidden; }
+/* Full screen from inline: the whole window, above the host's bars and its own dialogs' layer. */
+.fwhsv.fwhsv-inline.fwhsv-full{ position: fixed; inset: 0; z-index: var(--fwhsv-full-z, 1000); min-height: 0;
+  border: 0; border-radius: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 html.fwhsv-open, html.fwhsv-open body{ overflow: hidden; }
 .fwhsv-bar{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--sv-line); }
 .fwhsv-title{ font-size: 1.05rem; margin-right: auto; }

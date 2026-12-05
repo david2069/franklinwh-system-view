@@ -578,3 +578,64 @@ def test_on_a_phone_the_solar_figures_sit_side_by_side_without_wrapping(browser,
     assert all(dds.nth(i).bounding_box()["y"] > boxes[0]["y"] for i in range(dds.count()))   # values under
     assert errors == []
     ctx.close()
+
+
+# ── inline mode (0.6.0): part of the host's page, with Full screen ────────────
+def _inline(browser, base, width=1280, height=800):
+    ctx, page, errors = _page(browser, base, "inline", width, height)
+    page.wait_for_selector("#sv-page .fwhsv-obj[data-id='agate']")
+    return ctx, page, errors
+
+
+def test_inline_draws_inside_the_host_page_not_over_it(browser, base):
+    ctx, page, errors = _inline(browser, base)
+    sv = page.locator("#sv-page > .fwhsv")
+    assert {"fwhsv", "fwhsv-inline"} <= set(sv.get_attribute("class").split())
+    assert sv.evaluate("e => getComputedStyle(e).position") == "relative"
+    assert sv.get_attribute("role") == "region" and sv.get_attribute("aria-modal") is None
+    assert not page.url.endswith("#system")                  # the host owns the URL
+    assert page.locator("#hostnav").is_visible()
+    page.click("#other")                                     # the host's nav still works
+    assert sv.is_hidden()
+    assert errors == []
+    ctx.close()
+
+
+def test_inline_full_screen_covers_the_window_and_esc_leaves_it(browser, base):
+    ctx, page, errors = _inline(browser, base)
+    btn = page.locator("#sv-page .fwhsv-close")
+    assert btn.get_attribute("aria-label") == "Full screen"
+    btn.click()
+    sv = page.locator("#sv-page > .fwhsv")
+    assert "fwhsv-full" in sv.get_attribute("class").split()
+    box = sv.bounding_box()
+    assert box["x"] == 0 and box["y"] == 0 and box["width"] == 1280 and box["height"] == 800
+    assert btn.get_attribute("aria-label") == "Exit full screen"
+    page.keyboard.press("Escape")
+    assert "fwhsv-full" not in sv.get_attribute("class").split()
+    assert sv.is_visible()                                   # Esc leaves full screen, not the page
+    assert btn.get_attribute("aria-label") == "Full screen"
+    assert errors == []
+    ctx.close()
+
+
+def test_inline_full_screen_on_a_phone(browser, base):
+    ctx, page, errors = _inline(browser, base, width=390, height=844)
+    page.click("#sv-page .fwhsv-close")
+    box = page.locator("#sv-page > .fwhsv").bounding_box()
+    assert box["width"] == 390 and box["height"] == 844
+    page.click("#sv-page .fwhsv-close")                      # Exit full screen
+    assert page.locator("#hostnav").is_visible()
+    assert errors == []
+    ctx.close()
+
+
+def test_overlay_mode_is_unchanged_without_a_container(browser, base):
+    ctx, page, errors = _page(browser, base)
+    page.click("#open")
+    page.wait_for_selector(".fwhsv-obj[data-id='agate']")
+    sv = page.locator("body > .fwhsv")
+    assert sv.get_attribute("role") == "dialog" and "fwhsv-inline" not in sv.get_attribute("class")
+    assert page.get_attribute(".fwhsv-close", "aria-label") == "Standard dashboard"
+    assert errors == []
+    ctx.close()

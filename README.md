@@ -55,6 +55,18 @@ picker.onChange((id) => FWHSystemView.showGateway(id));
 With `gatewayChips: false` the overlay leaves out its own gateway chips and shows only the
 gateway the host's picker has.
 
+**Inline mode (0.6.0).** To show System view as part of your own page rather than over it,
+give it a container and open it with the page:
+
+```js
+FWHSystemView.mount({endpoint: "api/system", container: "#system-view-page"});
+FWHSystemView.open();    // when your page is shown;  FWHSystemView.close() when it is left
+```
+
+The close button is then **Full screen** (the whole window, your bars included); **Exit full
+screen** or Esc returns to the page. `FWHSystemView.fullScreen(true|false)` does the same from
+your own button. The URL, focus and "Start on" are left to your page.
+
 **Customise diagram.** Where no reading tells the bridge how a site is built, the user
 tells it. The bridge stores the answers (one JSON object) and lets the package do the rest:
 
